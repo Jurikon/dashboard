@@ -1,0 +1,4 @@
+name,bundle,storeurl,cat,publisher,domain,ver,app_id,publisher_id,publisher_cat,weight
+Solitaire.com - Classic Cards,com.tripledot.solitaire,https://play.google.com/store/apps/details?id=com.tripledot.solitaire,IAB9|IAB9-30|IAB9-7|IAB1,Tripledot Studios,tripledotstudios.com,4.61.00,78bf32a6f712,c74d97b01eae257e44aa9d5bade97baf32979,IAB9-30|IAB9,5
+Puzzle Quest Daily,com.example.puzzle.daily,https://play.google.com/store/apps/details?id=com.example.puzzle.daily,IAB9-30|IAB9,Example Games,example-games.test,1.8.2,8c5da9012e10,8e071da54e9125d6,IAB9-30|IAB9,3
+Weather Now,com.example.weather.now,https://play.google.com/store/apps/details?id=com.example.weather.now,IAB15-10,Example Utilities,example-utilities.test,7.4.1,9b601a17df01,9aae87f56c239a1f,IAB15,2

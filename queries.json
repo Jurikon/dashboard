@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "_note": "Shared query library. AdOps edit this (or use the in-app AdOps editor + Export). Columns are all text, so wrap numerics in TRY_CAST(col AS DOUBLE). Use {{name}} for inputs the AM team fills in; text/date/select params are auto-quoted, number params inserted raw. Table is named t. Publish changes by replacing this file and redeploying.",
+  "queries": [
+    {
+      "id": "win-rate-by-app",
+      "name": "Win rate & funnel by app",
+      "category": "Performance",
+      "description": "Bids → wins → impressions → clicks per app, with win rate and CTR.",
+      "sql": "SELECT siteAppName AS app, SUM(TRY_CAST(bids AS DOUBLE)) AS bids, SUM(TRY_CAST(wins AS DOUBLE)) AS wins, SUM(TRY_CAST(impressions AS DOUBLE)) AS impressions, SUM(TRY_CAST(clicks AS DOUBLE)) AS clicks, ROUND(SUM(TRY_CAST(wins AS DOUBLE))*100.0/NULLIF(SUM(TRY_CAST(bids AS DOUBLE)),0),2) AS win_rate_pct, ROUND(SUM(TRY_CAST(clicks AS DOUBLE))*100.0/NULLIF(SUM(TRY_CAST(impressions AS DOUBLE)),0),2) AS ctr_pct FROM t GROUP BY 1 ORDER BY bids DESC",
+      "params": []
+    },
+    {
+      "id": "cities-in-region",
+      "name": "Funnel by city in a region",
+      "category": "Performance",
+      "description": "Per-city funnel for a chosen region code (e.g. GP, WC, EC, KZN).",
+      "sql": "SELECT city, SUM(TRY_CAST(bids AS DOUBLE)) AS bids, SUM(TRY_CAST(wins AS DOUBLE)) AS wins, SUM(TRY_CAST(impressions AS DOUBLE)) AS impressions, ROUND(SUM(TRY_CAST(wins AS DOUBLE))*100.0/NULLIF(SUM(TRY_CAST(bids AS DOUBLE)),0),2) AS win_rate_pct FROM t WHERE region = {{region}} GROUP BY 1 ORDER BY bids DESC",
+      "params": [
+        { "name": "region", "label": "Region code", "type": "text", "default": "GP" }
+      ]
+    },
+    {
+      "id": "top-placements-ctr",
+      "name": "Top placements by CTR",
+      "category": "Performance",
+      "description": "Placements ranked by CTR, filtered to a minimum impression volume.",
+      "sql": "SELECT placementId, siteAppName AS app, SUM(TRY_CAST(impressions AS DOUBLE)) AS impressions, SUM(TRY_CAST(clicks AS DOUBLE)) AS clicks, ROUND(SUM(TRY_CAST(clicks AS DOUBLE))*100.0/NULLIF(SUM(TRY_CAST(impressions AS DOUBLE)),0),2) AS ctr_pct FROM t GROUP BY 1,2 HAVING SUM(TRY_CAST(impressions AS DOUBLE)) >= {{min_impressions}} ORDER BY ctr_pct DESC",
+      "params": [
+        { "name": "min_impressions", "label": "Min impressions", "type": "number", "default": 20 }
+      ]
+    },
+    {
+      "id": "spend-margin-by-campaign",
+      "name": "Spend & margin by campaign",
+      "category": "Revenue",
+      "description": "SSP vs DSP spend, margin (dsp − ssp), and eCPM per campaign.",
+      "sql": "SELECT campaignId, ROUND(SUM(TRY_CAST(sspSpend AS DOUBLE)),4) AS ssp_spend, ROUND(SUM(TRY_CAST(dspSpend AS DOUBLE)),4) AS dsp_spend, ROUND(SUM(TRY_CAST(dspSpend AS DOUBLE))-SUM(TRY_CAST(sspSpend AS DOUBLE)),4) AS margin, SUM(TRY_CAST(impressions AS DOUBLE)) AS impressions, ROUND(SUM(TRY_CAST(sspSpend AS DOUBLE))/NULLIF(SUM(TRY_CAST(impressions AS DOUBLE)),0)*1000,4) AS ecpm_ssp FROM t GROUP BY 1 ORDER BY ssp_spend DESC",
+      "params": []
+    },
+    {
+      "id": "hourly-funnel",
+      "name": "Hourly funnel trend",
+      "category": "Trend",
+      "description": "Bids/wins/impressions/clicks per hour (YMDH).",
+      "sql": "SELECT YMDH AS hour, SUM(TRY_CAST(bids AS DOUBLE)) AS bids, SUM(TRY_CAST(wins AS DOUBLE)) AS wins, SUM(TRY_CAST(impressions AS DOUBLE)) AS impressions, SUM(TRY_CAST(clicks AS DOUBLE)) AS clicks FROM t GROUP BY 1 ORDER BY 1",
+      "params": []
+    },
+    {
+      "id": "device-mix",
+      "name": "Device make / model mix",
+      "category": "Audience",
+      "description": "Volume and unique devices by make and model.",
+      "sql": "SELECT make, model, SUM(TRY_CAST(bids AS DOUBLE)) AS bids, SUM(TRY_CAST(wins AS DOUBLE)) AS wins, COUNT(DISTINCT NULLIF(ifa,'')) AS unique_devices FROM t GROUP BY 1,2 ORDER BY bids DESC",
+      "params": []
+    },
+    {
+      "id": "raw-rows-by-app",
+      "name": "Raw rows for an app",
+      "category": "Export",
+      "description": "Dump full raw rows (all columns) for one app — handy for ad-hoc export.",
+      "sql": "SELECT * FROM t WHERE siteAppName = {{app}} LIMIT {{limit}}",
+      "params": [
+        { "name": "app", "label": "App / site name", "type": "text", "default": "Candy Race Launcher" },
+        { "name": "limit", "label": "Max rows", "type": "number", "default": 1000 }
+      ]
+    }
+  ]
+}

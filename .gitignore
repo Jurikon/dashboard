@@ -1,0 +1,9 @@
+node_modules/
+.vercel
+.gstack/
+.claude/
+.DS_Store
+*.log
+# data files — never commit ad data (contains IFA / IP)
+/raw200.csv
+/*.tsv

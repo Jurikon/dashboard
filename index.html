@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>RTB Pattern Explorer</title>
+<script src="./vendor/echarts.min.js"></script>
+<script src="./vendor/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2330; --line:#2a313c;
+    --txt:#e6edf3; --muted:#8b949e; --accent:#58a6ff; --good:#3fb950;
+    --warn:#d29922; --bad:#f85149; --chip:#21262d;
+    --grad0:#1b2838; --grad1:#0d3b66; --grad2:#1d7874; --grad3:#3fb950;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg); color:var(--txt);
+    font:13px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  a{color:var(--accent)}
+  header{
+    display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+    padding:12px 18px;border-bottom:1px solid var(--line);background:var(--panel);
+    position:sticky;top:0;z-index:30;
+  }
+  header h1{font-size:15px;margin:0;font-weight:600;letter-spacing:.3px}
+  header .sub{color:var(--muted);font-size:12px}
+  .spacer{flex:1}
+  .btn{
+    background:var(--chip);border:1px solid var(--line);color:var(--txt);
+    padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12px;
+  }
+  .btn:hover{border-color:var(--accent)}
+  .btn.primary{background:var(--accent);color:#08111f;border-color:var(--accent);font-weight:600}
+  #status{font-size:12px;color:var(--muted)}
+  #status.err{color:var(--bad)}
+  #status.ok{color:var(--good)}
+
+  #drop{
+    position:fixed;inset:0;z-index:50;display:none;
+    background:rgba(13,17,23,.92);backdrop-filter:blur(3px);
+    align-items:center;justify-content:center;flex-direction:column;gap:14px;
+  }
+  #drop.show{display:flex}
+  #drop .box{
+    border:2px dashed var(--accent);border-radius:14px;padding:48px 70px;
+    text-align:center;background:var(--panel);
+  }
+  #drop h2{margin:.2em 0;font-size:18px}
+
+  .filters{
+    display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;
+    padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel2);
+    position:sticky;top:49px;z-index:20;
+  }
+  .field{display:flex;flex-direction:column;gap:3px}
+  .field label{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+  select,input{
+    background:var(--bg);border:1px solid var(--line);color:var(--txt);
+    padding:5px 8px;border-radius:6px;font-size:12px;min-width:90px;
+  }
+  select[multiple]{min-width:150px;height:auto}
+  .filter-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .chip{
+    background:var(--chip);border:1px solid var(--line);border-radius:14px;
+    padding:3px 10px;font-size:11px;display:flex;align-items:center;gap:6px;
+  }
+  .chip b{color:var(--accent);font-weight:600}
+  .chip .x{cursor:pointer;color:var(--muted)}
+  .chip .x:hover{color:var(--bad)}
+
+  main{padding:16px 18px 60px;display:flex;flex-direction:column;gap:16px}
+  .grid{display:grid;gap:14px}
+  .panel{
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;
+  }
+  .panel h3{margin:0 0 10px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:10px}
+  .panel h3 .hint{color:var(--muted);font-weight:400;font-size:11px}
+  .panel .controls{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto}
+
+  /* KPI cards */
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}
+  .kpi{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:11px 13px}
+  .kpi .k{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+  .kpi .v{font-size:22px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+  .kpi .v.small{font-size:18px}
+
+  .chart{width:100%;height:340px}
+  .chart.tall{height:460px}
+  .row2{grid-template-columns:1fr 1fr}
+  @media(max-width:900px){.row2{grid-template-columns:1fr}}
+
+  table{border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums}
+  th,td{padding:6px 9px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--muted);font-weight:600;cursor:pointer;user-select:none;position:sticky;top:0;background:var(--panel)}
+  th.sorted::after{content:" \25BC";font-size:9px}
+  th.sorted.asc::after{content:" \25B2"}
+  tbody tr:hover{background:var(--panel2)}
+  .scroll{max-height:430px;overflow:auto}
+  .bar-cell{position:relative}
+  .bar-cell .bar{position:absolute;left:0;top:0;bottom:0;background:rgba(88,166,255,.18);z-index:0}
+  .bar-cell span{position:relative;z-index:1}
+  .pos{color:var(--good)} .neg{color:var(--bad)} .mut{color:var(--muted)}
+  .empty{color:var(--muted);padding:30px;text-align:center}
+  code{background:var(--chip);padding:1px 5px;border-radius:4px;font-size:11px}
+  .anoms{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>RTB Pattern Explorer</h1>
+  <span class="sub" id="rowinfo">no data loaded</span>
+  <div class="spacer"></div>
+  <span id="status">drop a CSV or pick a file →</span>
+  <button class="btn" id="reloadBtn" title="Reload current data">↻</button>
+  <button class="btn primary" id="pickBtn">Load CSV</button>
+  <input type="file" id="file" accept=".csv,.tsv,.txt" style="display:none" />
+</header>
+
+<div id="drop"><div class="box"><h2>Drop CSV to load</h2><div class="sub">auction / impression-level export</div></div></div>
+
+<div class="filters" id="filters">
+  <div class="field">
+    <label>Date from</label><input type="date" id="dateFrom" />
+  </div>
+  <div class="field">
+    <label>Date to</label><input type="date" id="dateTo" />
+  </div>
+  <div class="field">
+    <label>Add filter</label>
+    <select id="addFilterDim"><option value="">+ dimension…</option></select>
+  </div>
+  <div class="filter-chips" id="filterChips"></div>
+</div>
+
+<main>
+  <!-- Query Library -->
+  <section class="panel" id="qlib">
+    <h3>Query Library
+      <span class="hint">pick a saved query, run it, download the result</span>
+      <div class="controls">
+        <select id="qlSelect" style="min-width:240px"></select>
+        <button class="btn primary" id="qlRun">Run</button>
+        <button class="btn" id="qlAdops" title="Create / edit queries">AdOps editor ▾</button>
+      </div>
+    </h3>
+    <div id="qlDesc" class="hint" style="margin:-4px 0 8px"></div>
+    <div id="qlParams" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px"></div>
+
+    <!-- AdOps editor (hidden by default) -->
+    <div id="qlEditor" style="display:none;border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px;background:var(--panel2)">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <input id="qeName" placeholder="Query name" style="flex:2;min-width:160px" />
+        <input id="qeCat" placeholder="Category" style="flex:1;min-width:120px" />
+      </div>
+      <input id="qeDesc" placeholder="Description (shown to the AM team)" style="width:100%;margin-bottom:8px" />
+      <textarea id="qeSql" spellcheck="false" placeholder="SELECT ... FROM t WHERE region = {{region}}"
+        style="width:100%;height:140px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:8px;resize:vertical"></textarea>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center">
+        <button class="btn" id="qeRun">Test run</button>
+        <button class="btn primary" id="qeSave">Save to library</button>
+        <button class="btn" id="qeDelete">Delete selected</button>
+        <span style="flex:1"></span>
+        <button class="btn" id="qeImport">Import queries.json</button>
+        <button class="btn" id="qeExport">Export queries.json</button>
+        <input type="file" id="qeImportFile" accept=".json,application/json" style="display:none" />
+      </div>
+      <div class="hint" style="margin-top:8px">Use <code>{{name}}</code> for inputs the AM team fills in (text/date auto-quoted, numbers raw). Columns are text — wrap numerics in <code>TRY_CAST(col AS DOUBLE)</code>. Table is <code>t</code>. To publish: <b>Export queries.json</b> → replace the file → redeploy.</div>
+    </div>
+
+    <div id="qlMeta" class="hint" style="margin-bottom:6px"></div>
+    <div id="qlViewToggle" style="display:none;gap:6px;margin-bottom:8px">
+      <button class="btn" id="qlViewTable">Table</button>
+      <button class="btn" id="qlViewChart">Chart</button>
+    </div>
+    <div id="qlChartControls" style="display:none;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+      <select id="qlChartType">
+        <option value="bar">Bar</option><option value="line">Line</option>
+        <option value="area">Area</option><option value="hbar">Horizontal bar</option>
+        <option value="pie">Pie</option>
+      </select>
+      <span class="mut">x</span><select id="qlChartX"></select>
+      <span class="mut">y</span><select id="qlChartY" multiple size="3"></select>
+    </div>
+    <div id="qlChart" class="chart" style="display:none"></div>
+    <div class="scroll" style="max-height:480px"><table id="qlTable"><thead></thead><tbody></tbody></table></div>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+      <button class="btn" id="dlCsv" disabled>Download CSV</button>
+      <button class="btn" id="dlJson" disabled>Download JSON</button>
+      <button class="btn" id="dlXlsx" disabled>Download Excel</button>
+    </div>
+  </section>
+
+  <!-- Pivot Builder -->
+  <section class="panel" id="pivot">
+    <h3>Pivot Builder
+      <span class="hint">build any breakdown without SQL — respects the filters above</span>
+      <div class="controls">
+        <select id="pvRow1"></select>
+        <select id="pvRow2"></select>
+        <span class="mut">by</span>
+        <select id="pvCol"></select>
+        <select id="pvMeasure"></select>
+        <button class="btn primary" id="pvBuild">Build</button>
+      </div>
+    </h3>
+    <div id="pvMeta" class="hint" style="margin-bottom:6px"></div>
+    <div id="pvViewToggle" style="display:none;gap:6px;margin-bottom:8px">
+      <button class="btn" id="pvTableBtn">Table</button>
+      <button class="btn" id="pvChartBtn">Chart</button>
+    </div>
+    <div id="pvChartControls" style="display:none;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+      <select id="pvChartType">
+        <option value="bar">Bar</option><option value="line">Line</option>
+        <option value="area">Area</option><option value="hbar">Horizontal bar</option>
+        <option value="pie">Pie</option>
+      </select>
+      <span class="mut">x</span><select id="pvChartX"></select>
+      <span class="mut">y</span><select id="pvChartY" multiple size="3"></select>
+    </div>
+    <div id="pvChart" class="chart tall" style="display:none"></div>
+    <div class="scroll" style="max-height:480px"><table id="pvTable"><thead></thead><tbody></tbody></table></div>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+      <button class="btn" id="pvCsv" disabled>Download CSV</button>
+      <button class="btn" id="pvJson" disabled>Download JSON</button>
+      <button class="btn" id="pvXlsx" disabled>Download Excel</button>
+    </div>
+  </section>
+
+  <!-- KPIs -->
+  <section class="panel">
+    <h3>Overview <span class="hint">funnel totals for current filter</span></h3>
+    <div class="kpis" id="kpis"></div>
+  </section>
+
+  <!-- Funnel + time series -->
+  <section class="grid row2">
+    <div class="panel">
+      <h3>Funnel <span class="hint">stage drop-off</span></h3>
+      <div class="chart" id="funnel"></div>
+    </div>
+    <div class="panel">
+      <h3>Trend
+        <div class="controls">
+          <select id="tsMetric"></select>
+          <select id="tsSplit"><option value="">no split</option></select>
+        </div>
+      </h3>
+      <div class="chart" id="trend"></div>
+    </div>
+  </section>
+
+  <!-- Pattern matrix -->
+  <section class="panel">
+    <h3>Pattern Matrix
+      <span class="hint">which combination performs — click a cell to drill in</span>
+      <div class="controls">
+        <select id="mxRow"></select>
+        <span class="mut">×</span>
+        <select id="mxCol"></select>
+        <select id="mxMetric"></select>
+      </div>
+    </h3>
+    <div class="chart tall" id="matrix"></div>
+  </section>
+
+  <!-- Quadrant -->
+  <section class="panel">
+    <h3>Scale vs Efficiency
+      <span class="hint">top-right = high volume &amp; high performance</span>
+      <div class="controls">
+        <select id="qDim"></select>
+        <select id="qX"></select>
+        <select id="qY"></select>
+        <select id="qSize"></select>
+      </div>
+    </h3>
+    <div class="chart tall" id="quadrant"></div>
+  </section>
+
+  <!-- Leaderboard -->
+  <section class="panel">
+    <h3>Segment Leaderboard
+      <span class="hint">rank any dimension across the full funnel</span>
+      <div class="controls">
+        <select id="lbDim"></select>
+        <select id="lbLimit">
+          <option value="25">top 25</option><option value="50">top 50</option>
+          <option value="100">top 100</option><option value="1000">all</option>
+        </select>
+      </div>
+    </h3>
+    <div class="scroll"><table id="lbTable"><thead></thead><tbody></tbody></table></div>
+  </section>
+
+  <!-- Anomalies -->
+  <section class="panel">
+    <h3>Signals &amp; Anomalies <span class="hint">quality and integrity flags</span></h3>
+    <div class="anoms" id="anoms"></div>
+  </section>
+</main>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>
