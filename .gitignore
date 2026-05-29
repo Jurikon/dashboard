@@ -7,3 +7,9 @@ node_modules/
 # data files — never commit ad data (contains IFA / IP)
 /raw200.csv
 /*.tsv
+# rtb-simulator (kept locally, not part of the dashboard repo)
+/src/
+/examples/
+/scripts/
+/package.json
+/README.md
